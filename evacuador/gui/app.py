@@ -8,6 +8,10 @@ ventana que alterna entre tres vistas:
 * Editor: diseño interactivo de escenarios (módulo ``editor``).
 * Resultado: mapa de riesgo con la ruta calculada por Búsqueda de Costo
   Uniforme (UCS) y sus métricas (módulo ``resultado``).
+* Editor del AG: escenario más grupos de personas y parámetros del algoritmo
+  genético (módulo ``editor_ag``).
+* Resultado del AG: las tres mejores ubicaciones de salidas, la evolución de la
+  aptitud, la curva de evacuación y las tablas (módulo ``resultado_ag``).
 
 Proyecto desarrollado para la asignatura Fundamentos de Inteligencia
 Artificial, Universidad Politécnica de Chiapas.
@@ -23,20 +27,23 @@ from typing import Final, Optional
 
 from ..config import NOMBRE_SISTEMA
 from ..io_csv import cargar_csv
+from ..genetico import Configuracion, Grupo, ParametrosAG, ResultadoAG
 from ..modelos import Escenario, Resultado
 from ..ucs import buscar_ucs
 from .dialogos import guardar_escenario_como
 from .editor import EditorEscenarios
+from .editor_ag import EditorAG
 from .resultado import VistaResultado
+from .resultado_ag import VistaResultadoAG
 from .tema import (ANCHO_TEXTO, COLORES, configurar_estilos, elegir_fuente,
                    muestra_color, muestra_degradado)
 
 TITULO_APP: Final[str] = NOMBRE_SISTEMA
 SUBTITULO_APP: Final[str] = (
-    "Planificación de rutas de evacuación seguras mediante "
-    "Búsqueda de Costo Uniforme"
+    "Rutas de evacuación con Búsqueda de Costo Uniforme y ubicación de "
+    "salidas de emergencia con algoritmos genéticos"
 )
-VERSION_APP: Final[str] = "1.0.0"
+VERSION_APP: Final[str] = "2.0.0"
 INSTITUCION: Final[str] = "Universidad Politécnica de Chiapas"
 ASIGNATURA: Final[str] = "Fundamentos de Inteligencia Artificial"
 
@@ -67,6 +74,8 @@ class AplicacionEvacuacion:
         self._vista_inicio: Optional[ttk.Frame] = None
         self._editor: Optional[ttk.Frame] = None
         self._vista_resultado: Optional[ttk.Frame] = None
+        self._editor_ag: Optional[EditorAG] = None
+        self._vista_resultado_ag: Optional[VistaResultadoAG] = None
         self._detalles_encabezado: list[ttk.Label] = []
 
         self._configurar_ventana()
@@ -105,6 +114,8 @@ class AplicacionEvacuacion:
         """Asocia los atajos de teclado a las acciones principales."""
         self.raiz.bind_all("<Control-o>", lambda _e: self.abrir_escenario())
         self.raiz.bind_all("<Control-n>", lambda _e: self.mostrar_editor())
+        self.raiz.bind_all("<Control-g>", lambda _e: self.mostrar_editor_ag())
+        self.raiz.bind_all("<Control-O>", lambda _e: self.abrir_escenario_ag())
         self.raiz.bind_all("<Control-s>", lambda _e: self.guardar_escenario())
         self.raiz.bind_all("<Control-q>", lambda _e: self.salir())
         self.raiz.bind_all("<F1>", lambda _e: self.mostrar_formato_csv())
@@ -127,6 +138,16 @@ class AplicacionEvacuacion:
         archivo.add_separator()
         archivo.add_command(label="Salir", accelerator="Ctrl+Q", command=self.salir)
         barra.add_cascade(label="Archivo", menu=archivo)
+
+        genetico = tk.Menu(barra)
+        genetico.add_command(label="Abrir escenario existente (CSV)…",
+                             accelerator="Ctrl+Mayús+O", command=self.abrir_escenario_ag)
+        genetico.add_command(label="Crear nuevo escenario", accelerator="Ctrl+G",
+                             command=self.mostrar_editor_ag)
+        genetico.add_separator()
+        genetico.add_command(label="Formato de los grupos CSV",
+                             command=self.mostrar_formato_grupos)
+        barra.add_cascade(label="Algoritmo genético", menu=genetico)
 
         ayuda = tk.Menu(barra)
         ayuda.add_command(label="Formato del escenario CSV", accelerator="F1",
@@ -166,24 +187,52 @@ class AplicacionEvacuacion:
         self._area.columnconfigure(0, weight=1)
         self._area.rowconfigure(0, weight=1)
 
-        # Vista de inicio: paneles de operación y referencia centrados.
-        self._vista_inicio = ttk.Frame(self._area, style="App.TFrame", padding=(56, 40))
+        # Vista de inicio: dos tarjetas de operación (UCS y AG) y la referencia debajo.
+        # Va dentro de un Canvas para poder desplazarla en pantallas pequeñas.
+        self._vista_inicio = ttk.Frame(self._area, style="App.TFrame")
         self._vista_inicio.columnconfigure(0, weight=1)
         self._vista_inicio.rowconfigure(0, weight=1)
-        contenido = ttk.Frame(self._vista_inicio, style="App.TFrame")
-        contenido.grid(row=0, column=0, sticky="n")
-        contenido.columnconfigure(0, weight=1, uniform="paneles", minsize=460)
-        contenido.columnconfigure(1, weight=1, uniform="paneles", minsize=460)
-        contenido.rowconfigure(0, weight=1)
+        lienzo = tk.Canvas(self._vista_inicio, bg=COLORES["fondo"], highlightthickness=0, bd=0)
+        barra = ttk.Scrollbar(self._vista_inicio, orient="vertical", command=lienzo.yview,
+                              style="Panel.Vertical.TScrollbar")
+        lienzo.configure(yscrollcommand=barra.set)
+        lienzo.grid(row=0, column=0, sticky="nsew")
+        barra.grid(row=0, column=1, sticky="ns")
+
+        contenido = ttk.Frame(lienzo, style="App.TFrame", padding=(32, 28))
+        contenido.columnconfigure(0, weight=1, uniform="paneles", minsize=440)
+        contenido.columnconfigure(1, weight=1, uniform="paneles", minsize=440)
+        ventana = lienzo.create_window(0, 0, window=contenido, anchor="n")
+
+        def ajustar(_evento: tk.Event) -> None:
+            # Centra el contenido y actualiza la zona desplazable al cambiar el tamaño.
+            ancho = max(lienzo.winfo_width(), contenido.winfo_reqwidth())
+            lienzo.coords(ventana, ancho / 2, 0)
+            lienzo.configure(scrollregion=(0, 0, ancho, contenido.winfo_reqheight()))
+
+        def desplazar(evento: tk.Event) -> None:
+            if contenido.winfo_reqheight() <= lienzo.winfo_height():
+                return
+            arriba = evento.num == 4 or getattr(evento, "delta", 0) > 0
+            lienzo.yview_scroll(-1 if arriba else 1, "units")
+
+        lienzo.bind("<Configure>", ajustar)
+        contenido.bind("<Configure>", ajustar)
+        for secuencia in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            lienzo.bind(secuencia, desplazar)
+            contenido.bind(secuencia, desplazar)
 
         self._crear_panel_operacion(contenido)
+        self._crear_panel_ag(contenido)
         self._crear_panel_referencia(contenido)
 
     @staticmethod
-    def _crear_tarjeta(padre: tk.Misc, columna: int, padx: tuple[int, int]) -> ttk.Frame:
+    def _crear_tarjeta(padre: tk.Misc, columna: int, padx: tuple[int, int], fila: int = 0,
+                       columnas: int = 1) -> ttk.Frame:
         """Crea un panel blanco con borde fino y devuelve su contenedor interno."""
         marco = tk.Frame(padre, bg=COLORES["borde"], bd=0)
-        marco.grid(row=0, column=columna, sticky="nsew", padx=padx)
+        marco.grid(row=fila, column=columna, columnspan=columnas, sticky="nsew", padx=padx,
+                   pady=(0 if fila == 0 else 24, 0))
         interior = ttk.Frame(marco, style="Card.TFrame", padding=(32, 28))
         interior.pack(fill="both", expand=True, padx=1, pady=1)
         interior.columnconfigure(0, weight=1)
@@ -217,49 +266,79 @@ class AplicacionEvacuacion:
         ttk.Label(tarjeta, text="Atajo: Ctrl + N",
                   style="Hint.TLabel").grid(row=6, column=0, sticky="e", pady=(4, 0))
 
-    def _crear_panel_referencia(self, padre: tk.Misc) -> None:
-        """Panel derecho: codificación de celdas y parámetros del modelo."""
+    def _crear_panel_ag(self, padre: tk.Misc) -> None:
+        """Panel derecho: las mismas acciones, para el algoritmo genético."""
         tarjeta = self._crear_tarjeta(padre, columna=1, padx=(12, 0))
-        tarjeta.columnconfigure(1, weight=1)
+
+        ttk.Label(tarjeta, text="ALGORITMO GENÉTICO",
+                  style="CardEyebrow.TLabel").grid(row=0, column=0, sticky="w")
+        ttk.Label(tarjeta, text="Ubicar salidas de emergencia",
+                  style="SectionTitle.TLabel").grid(row=1, column=0, sticky="w", pady=(4, 0))
+        ttk.Label(
+            tarjeta,
+            text="Coloque grupos de personas sobre el escenario y el algoritmo genético "
+                 "decide dónde poner k salidas para que salgan más personas, con menos "
+                 "riesgo, en menos tiempo y sin aglomeraciones.",
+            style="Body.TLabel", wraplength=ANCHO_TEXTO, justify="left",
+        ).grid(row=2, column=0, sticky="w", pady=(10, 24))
+
+        ttk.Button(tarjeta, text="Abrir escenario existente (CSV)",
+                   style="Primary.TButton", cursor="hand2",
+                   command=self.abrir_escenario_ag).grid(row=3, column=0, sticky="ew")
+        ttk.Label(tarjeta, text="Atajo: Ctrl + Mayús + O",
+                  style="Hint.TLabel").grid(row=4, column=0, sticky="e", pady=(4, 12))
+
+        ttk.Button(tarjeta, text="Crear nuevo escenario",
+                   style="Secondary.TButton", cursor="hand2",
+                   command=self.mostrar_editor_ag).grid(row=5, column=0, sticky="ew")
+        ttk.Label(tarjeta, text="Atajo: Ctrl + G",
+                  style="Hint.TLabel").grid(row=6, column=0, sticky="e", pady=(4, 0))
+
+    def _crear_panel_referencia(self, padre: tk.Misc) -> None:
+        """Panel inferior: codificación de celdas (izquierda) y parámetros (derecha)."""
+        tarjeta = self._crear_tarjeta(padre, columna=0, padx=(0, 0), fila=1, columnas=2)
+        tarjeta.columnconfigure(0, weight=1, uniform="ref")
+        tarjeta.columnconfigure(1, weight=1, uniform="ref")
 
         ttk.Label(tarjeta, text="REFERENCIA",
                   style="CardEyebrow.TLabel").grid(row=0, column=0, columnspan=2, sticky="w")
-        ttk.Label(tarjeta, text="Codificación del escenario",
-                  style="SectionTitle.TLabel").grid(row=1, column=0, columnspan=2,
-                                                    sticky="w", pady=(4, 16))
 
+        codificacion = ttk.Frame(tarjeta, style="Card.TFrame")
+        codificacion.grid(row=1, column=0, sticky="nw", padx=(0, 24))
+        ttk.Label(codificacion, text="Codificación del escenario",
+                  style="SectionTitle.TLabel").grid(row=0, column=0, columnspan=2,
+                                                    sticky="w", pady=(4, 12))
         leyenda = (
-            (muestra_color(tarjeta, COLORES["celda_bloqueada"]), "0",
+            (muestra_color(codificacion, COLORES["celda_bloqueada"]), "0",
              "Celda bloqueada (pared o fuego letal)"),
-            (muestra_color(tarjeta, COLORES["celda_libre"]), "1",
+            (muestra_color(codificacion, COLORES["celda_libre"]), "1",
              "Celda libre y sin contaminación"),
-            (muestra_degradado(tarjeta), "2 – 99",
+            (muestra_degradado(codificacion), "2 – 99",
              "Humo o tóxico; el valor es el costo de transición"),
         )
-        for i, (muestra, valor, descripcion) in enumerate(leyenda, start=2):
+        for i, (muestra, valor, descripcion) in enumerate(leyenda, start=1):
             muestra.grid(row=i, column=0, sticky="w", pady=5)
-            fila = ttk.Frame(tarjeta, style="Card.TFrame")
+            fila = ttk.Frame(codificacion, style="Card.TFrame")
             fila.grid(row=i, column=1, sticky="w", padx=(12, 0))
             ttk.Label(fila, text=valor, style="Term.TLabel", width=7).pack(side="left")
             ttk.Label(fila, text=descripcion, style="Body.TLabel").pack(side="left")
 
-        ttk.Separator(tarjeta, orient="horizontal").grid(row=5, column=0, columnspan=2,
-                                                         sticky="ew", pady=18)
-
-        ttk.Label(tarjeta, text="Parámetros del modelo",
-                  style="Subsection.TLabel").grid(row=6, column=0, columnspan=2,
-                                                  sticky="w", pady=(0, 8))
+        modelo = ttk.Frame(tarjeta, style="Card.TFrame")
+        modelo.grid(row=1, column=1, sticky="nw")
+        ttk.Label(modelo, text="Parámetros del modelo",
+                  style="SectionTitle.TLabel").grid(row=0, column=0, columnspan=2,
+                                                    sticky="w", pady=(4, 12))
         parametros = (
-            ("Algoritmo", "Búsqueda de Costo Uniforme (UCS)"),
-            ("Tipo", "Búsqueda no informada, óptima y completa"),
+            ("Ruta", "Búsqueda de Costo Uniforme (UCS), óptima y completa"),
             ("Movimientos", "Norte, Sur, Este y Oeste"),
             ("Criterio", "Minimizar el riesgo acumulado g(n)"),
-            ("Entorno", "Determinista, estático, discreto y observable"),
+            ("Salidas", "Algoritmo genético con k = 2, 3 o 4 salidas"),
+            ("Aptitud", "O1 · 1/(1+O2) · 1/(1+O3) · 1/(1+O4)"),
         )
-        for i, (termino, valor) in enumerate(parametros, start=7):
-            ttk.Label(tarjeta, text=termino, style="Term.TLabel").grid(
+        for i, (termino, valor) in enumerate(parametros, start=1):
+            ttk.Label(modelo, text=termino, style="Term.TLabel").grid(
                 row=i, column=0, sticky="w", pady=2)
-            ttk.Label(tarjeta, text=valor, style="Body.TLabel").grid(
+            ttk.Label(modelo, text=valor, style="Body.TLabel").grid(
                 row=i, column=1, sticky="w", padx=(12, 0), pady=2)
 
     def _crear_barra_estado(self) -> None:
@@ -279,7 +358,8 @@ class AplicacionEvacuacion:
     def _mostrar_vista(self, vista: ttk.Frame, compacto: bool) -> None:
         """Muestra una vista en el área de trabajo y oculta las demás."""
         # Las vistas comparten el mismo espacio; grid_remove las oculta sin destruirlas.
-        for otra in (self._vista_inicio, self._editor, self._vista_resultado):
+        for otra in (self._vista_inicio, self._editor, self._vista_resultado,
+                     self._editor_ag, self._vista_resultado_ag):
             if otra is not None and otra is not vista:
                 otra.grid_remove()
         vista.grid(row=0, column=0, sticky="nsew")
@@ -344,6 +424,54 @@ class AplicacionEvacuacion:
         self._vista_resultado.configure(padding=24)
         self._mostrar_vista(self._vista_resultado, compacto=True)
 
+    def mostrar_editor_ag(self, escenario: Optional[Escenario] = None) -> None:
+        """Muestra el editor del AG, opcionalmente con un escenario cargado."""
+        if self._editor_ag is None:
+            self._editor_ag = EditorAG(self._area, estado=self._estado,
+                                       al_optimizar=self.mostrar_resultado_ag,
+                                       al_volver=self.mostrar_inicio)
+            self._editor_ag.configure(padding=24)
+        if escenario is not None:
+            self._editor_ag.cargar_escenario(escenario)
+        self._mostrar_vista(self._editor_ag, compacto=True)
+        self._estado.set("Algoritmo genético: pinte el escenario, coloque grupos de personas "
+                         "y ejecute el algoritmo (F5).")
+
+    def mostrar_resultado_ag(self, escenario: Escenario, grupos: list[Grupo],
+                             params: ParametrosAG, resultado: ResultadoAG,
+                             manual: Optional[Configuracion] = None) -> None:
+        """Muestra las tres mejores ubicaciones de salidas, gráficas y tablas del AG.
+
+        ``manual`` es la evaluación de las salidas colocadas en el editor, si las hay.
+        """
+        if self._vista_resultado_ag is not None:
+            self._vista_resultado_ag.destroy()
+        self._vista_resultado_ag = VistaResultadoAG(
+            self._area, escenario, grupos, params, resultado,
+            al_volver=self.mostrar_inicio, al_editar=self.mostrar_editor_ag,
+            al_guardar=lambda: self._guardar_resultado(escenario, "escenario_ag.csv"),
+            al_guardar_grupos=self._editor_ag.guardar_grupos, manual=manual)
+        self._vista_resultado_ag.configure(padding=24)
+        self._mostrar_vista(self._vista_resultado_ag, compacto=True)
+
+    def abrir_escenario_ag(self) -> None:
+        """Pide un CSV de escenario y lo abre en el editor del AG."""
+        ruta = filedialog.askopenfilename(
+            title="Seleccionar escenario CSV para el AG",
+            filetypes=[("Archivos CSV", "*.csv"), ("Todos los archivos", "*.*")])
+        if not ruta:
+            return
+        try:
+            escenario = cargar_csv(ruta)
+        except (ValueError, OSError) as exc:
+            messagebox.showerror("Error al abrir el escenario",
+                                 f"No fue posible abrir «{os.path.basename(ruta)}».\n\n"
+                                 f"Detalle técnico: {exc}")
+            return
+        self.mostrar_editor_ag(escenario)
+        self._estado.set(f"Escenario «{os.path.basename(ruta)}» cargado. Agregue grupos "
+                         "(Abrir grupos CSV, Generar al azar o la herramienta Grupo).")
+
     # -- Acciones de la interfaz -------------------------------------------
 
     def guardar_escenario(self) -> None:
@@ -353,6 +481,11 @@ class AplicacionEvacuacion:
             self._editor.guardar()
         elif self._vista_resultado is not None and self._vista_resultado.winfo_ismapped():
             self._vista_resultado.guardar()
+        elif self._editor_ag is not None and self._editor_ag.winfo_ismapped():
+            self._editor_ag.guardar()
+        elif (self._vista_resultado_ag is not None
+              and self._vista_resultado_ag.winfo_ismapped()):
+            self._vista_resultado_ag.guardar()
         else:
             messagebox.showinfo(
                 "Guardar escenario",
@@ -428,6 +561,20 @@ class AplicacionEvacuacion:
             "    2 – 99   Humo o tóxico; el valor es el costo de transición",
         )
 
+    def mostrar_formato_grupos(self) -> None:
+        """Muestra la especificación del formato de grupos CSV."""
+        messagebox.showinfo(
+            "Formato de los grupos CSV",
+            "Una fila por grupo de personas, con encabezado:\n\n"
+            "    fila,columna,tamano\n"
+            "    3,5,4\n"
+            "    10,2,1\n\n"
+            "fila y columna empiezan en 0; tamano es el número de personas (1 o más).\n"
+            "Un grupo no puede estar sobre una celda bloqueada.\n\n"
+            "Ejemplos en la carpeta data/: grupos_a.csv … grupos_d.csv, para los "
+            "escenarios a_sin_humo.csv … d_mapa_grande.csv.",
+        )
+
     def mostrar_acerca_de(self) -> None:
         """Muestra la información general del sistema."""
         messagebox.showinfo(
@@ -436,6 +583,9 @@ class AplicacionEvacuacion:
             "Sistema inteligente que calcula la ruta de escape más segura dentro "
             "de una instalación industrial durante un incendio, priorizando "
             "rodear zonas con humo tóxico o fuego.\n\n"
+            "Versión 2: un algoritmo genético (EvacuAG) decide dónde colocar k salidas "
+            "de emergencia para evacuar a varios grupos de personas con el menor "
+            "riesgo, tiempo y aglomeración.\n\n"
             f"{ASIGNATURA}\n{INSTITUCION}",
         )
 
