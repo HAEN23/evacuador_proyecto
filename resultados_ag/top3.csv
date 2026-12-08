@@ -1,0 +1,4 @@
+Puesto,Salidas,Personas que salen (%),Riesgo promedio por persona,T50 (s),T90 (s),T100 (s),Aglomeración máx (personas),Personas por salida,Aptitud,Evaluaciones
+1,"(1,2) (6,19) (11,9)",100.0,51.16,4,9,10,18,5 25 25,0.2773,149
+2,"(0,2) (6,19) (11,9)",100.0,51.25,4,9,10,18,5 25 25,0.2771,149
+3,"(0,1) (6,19) (11,9)",100.0,51.31,4,9,10,18,5 25 25,0.2770,149
