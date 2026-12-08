@@ -94,6 +94,7 @@ class DisenoAG(DisenoEscenario):
     def _colocar_salida(self, pos: Posicion) -> None:
         """A diferencia del editor de la v1, aquí puede haber varias salidas."""
         self._poner(pos, COSTO_MIN)
+        self.grupos.pop(pos, None)   # una celda no es a la vez grupo y salida
         if pos not in self.salidas:
             self.salidas.append(pos)
 
@@ -106,11 +107,12 @@ class DisenoAG(DisenoEscenario):
     def generar_salidas(self, k: int, d_min: int, semilla: int | None = None) -> None:
         """Coloca k salidas al azar en celdas libres, a d_min o más entre sí.
 
-        Usa la misma decodificación y reparación que el AG.
+        Usa la misma decodificación y reparación que el AG; evita las celdas con grupos.
         Lanza ValueError si no caben k salidas con esa distancia.
         """
+        # Una salida nunca se sortea sobre la celda de un grupo de personas.
         validas = tuple((f, c) for f in range(self.filas) for c in range(self.columnas)
-                        if self.grid[f][c] == COSTO_MIN)
+                        if self.grid[f][c] == COSTO_MIN and (f, c) not in self.grupos)
         rng = random.Random(semilla)
         genes = [rng.random() for _ in range(2 * k)]
         posiciones = reparar(decodificar(genes, self.filas, self.columnas),

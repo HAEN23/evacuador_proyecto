@@ -61,6 +61,27 @@ class TestSalidasPrefijadas(unittest.TestCase):
         u = salidas_utilizables(grid, [(2, 2), (2, 3), (8, 8), (5, 5)], 3)
         self.assertEqual(u, [(2, 2), (8, 8)])   # (2,3) muy cerca; (5,5) tiene humo
 
+    def test_salidas_al_azar_no_caen_sobre_grupos(self):
+        from evacuador.edicion_ag import DisenoAG
+        esc, grupos = self._escenario([(0, 0)])
+        d = DisenoAG()
+        d.cargar(esc)
+        d.poner_grupos(grupos)
+        for semilla in range(60):
+            d.generar_salidas(3, 3, semilla)
+            self.assertFalse(set(d.salidas) & set(d.grupos), (semilla, d.salidas))
+
+    def test_salida_manual_reemplaza_al_grupo_de_esa_celda(self):
+        from evacuador.edicion_ag import DisenoAG
+        esc, grupos = self._escenario([(0, 0)])
+        d = DisenoAG()
+        d.cargar(esc)
+        d.poner_grupos(grupos)
+        celda = next(iter(d.grupos))
+        d.aplicar("salida", celda)
+        self.assertIn(celda, d.salidas)
+        self.assertNotIn(celda, d.grupos)
+
 
 if __name__ == "__main__":
     unittest.main()
