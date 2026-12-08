@@ -82,6 +82,8 @@ def _opciones_ag(p: argparse.ArgumentParser, k: int, semilla: bool = True) -> No
     p.add_argument("--p-evac", type=float, default=0.9,
                    help="fracción de personas para el tiempo T_p, en (0, 1]")
     p.add_argument("--ventana", type=int, default=5, help="segundos de la ventana de aglomeración")
+    p.add_argument("--solo-salidas-del-escenario", action="store_true",
+                   help="elige las k salidas solo entre las salidas (goal) del CSV del escenario")
     if semilla:
         p.add_argument("--semilla", type=int, default=None)
 
@@ -89,6 +91,7 @@ def _opciones_ag(p: argparse.ArgumentParser, k: int, semilla: bool = True) -> No
 def _parametros(args: argparse.Namespace, semilla: int | None = None) -> ParametrosAG:
     return ParametrosAG(tam_poblacion=args.poblacion, generaciones=args.generaciones, k=args.k,
                         d_min=args.d_min, p_evac=args.p_evac, ventana=args.ventana,
+                        solo_salidas_del_escenario=args.solo_salidas_del_escenario,
                         semilla=semilla)
 
 

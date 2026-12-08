@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import random
+from dataclasses import replace
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from tkinter import ttk
@@ -20,8 +21,8 @@ from typing import Callable, Final, Optional
 
 from ..config import (COLOR_INICIO, COLOR_SALIDA, COSTO_MAX, DIMENSION_MAX, DIMENSION_MIN, UMBRAL_HUMO)
 from ..edicion import Herramienta
-from ..edicion_ag import TAMANO_GRUPO_DEFECTO, TAMANO_GRUPO_MAX, DisenoAG
-from ..genetico import (K_PERMITIDOS, Configuracion, Grupo, ParametrosAG, ResultadoAG,
+from ..edicion_ag import TAMANO_GRUPO_DEFECTO, TAMANO_GRUPO_MAX, DisenoAG, salidas_utilizables
+from ..genetico import (K_MAX, K_MIN, Configuracion, Grupo, ParametrosAG, ResultadoAG,
                         crear_problema, evaluar, optimizar)
 from ..io_grupos import cargar_grupos, generar_grupos, guardar_grupos
 from ..modelos import Escenario, Posicion
@@ -203,7 +204,7 @@ class EditorAG(EditorEscenarios):
         parametros = ttk.Frame(panel, style="Card.TFrame")
         parametros.columnconfigure(0, weight=1)
         campos = (
-            ("Salidas (k)", self._k, list(map(str, K_PERMITIDOS))),
+            ("Salidas (k)", self._k, [str(n) for n in range(K_MIN, K_MAX + 1)]),
             ("Distancia mínima entre salidas", self._d_min, None),
             ("Tamaño de la población", self._poblacion, None),
             ("Generaciones", self._generaciones, None),
@@ -366,6 +367,7 @@ class EditorAG(EditorEscenarios):
             generaciones=numero(self._generaciones, int, "Generaciones"),
             p_evac=numero(self._p_evac, float, "Fracción evacuada"),
             ventana=numero(self._ventana, int, "Ventana de aglomeración"),
+            solo_salidas_del_escenario=True,   # siempre se usan las salidas colocadas en el mapa
             semilla=self._semilla_o_none())
 
     def calcular_ruta(self) -> None:
@@ -383,6 +385,14 @@ class EditorAG(EditorEscenarios):
         ventana = self.winfo_toplevel()
         try:
             params = self._leer_parametros()
+            if params.solo_salidas_del_escenario:
+                # Se usan todas las salidas colocadas que cumplen R1 y R2 (k = cuántas son).
+                usables = salidas_utilizables(esc.grid, esc.metas, params.d_min)
+                if len(usables) < K_MIN:
+                    raise ValueError(f"Coloque al menos {K_MIN} salidas en celdas libres (valor 1) "
+                                     f"separadas {params.d_min} o más casillas entre sí.")
+                params = replace(params, k=min(len(usables), K_MAX))
+                self._k.set(str(params.k))
             self._estado.set(f"Ejecutando el algoritmo genético ({params.generaciones} "
                              "generaciones)…")
             ventana.config(cursor="watch")
