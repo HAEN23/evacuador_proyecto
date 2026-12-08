@@ -21,7 +21,7 @@ from typing import Callable, Final, Optional
 from ..config import (COLOR_INICIO, COLOR_SALIDA, COSTO_MAX, DIMENSION_MAX, DIMENSION_MIN, UMBRAL_HUMO)
 from ..edicion import Herramienta
 from ..edicion_ag import TAMANO_GRUPO_DEFECTO, TAMANO_GRUPO_MAX, DisenoAG
-from ..genetico import (K_PERMITIDOS, Configuracion, Grupo, ParametrosAG, ResultadoAG,
+from ..genetico import (K_MAX, K_MIN, Configuracion, Grupo, ParametrosAG, ResultadoAG,
                         crear_problema, evaluar, optimizar)
 from ..io_grupos import cargar_grupos, generar_grupos, guardar_grupos
 from ..modelos import Escenario, Posicion
@@ -67,6 +67,7 @@ class EditorAG(EditorEscenarios):
         self._p_evac = tk.StringVar(value=str(defecto.p_evac))
         self._ventana = tk.StringVar(value=str(defecto.ventana))
         self._semilla = tk.StringVar(value="7")
+        self._solo_salidas = tk.BooleanVar(value=False)
         self._ruta_grupos: Optional[str] = None
         super().__init__(padre, estado, al_calcular=al_optimizar, al_volver=al_volver)
         self._herramienta.set(Herramienta.GRUPO.value)
@@ -203,7 +204,7 @@ class EditorAG(EditorEscenarios):
         parametros = ttk.Frame(panel, style="Card.TFrame")
         parametros.columnconfigure(0, weight=1)
         campos = (
-            ("Salidas (k)", self._k, list(map(str, K_PERMITIDOS))),
+            ("Salidas (k)", self._k, [str(n) for n in range(K_MIN, K_MAX + 1)]),
             ("Distancia mínima entre salidas", self._d_min, None),
             ("Tamaño de la población", self._poblacion, None),
             ("Generaciones", self._generaciones, None),
@@ -220,6 +221,9 @@ class EditorAG(EditorEscenarios):
             else:
                 campo = ttk.Entry(parametros, textvariable=variable, width=8)
             campo.grid(row=i, column=1, sticky="e", padx=(12, 0), pady=2)
+        ttk.Checkbutton(parametros, text="Elegir solo entre las salidas del mapa",
+                        variable=self._solo_salidas).grid(
+            row=len(campos), column=0, columnspan=2, sticky="w", pady=(6, 0))
         poner(parametros)
         poner(ttk.Separator(panel), pady=16)
 
@@ -366,6 +370,7 @@ class EditorAG(EditorEscenarios):
             generaciones=numero(self._generaciones, int, "Generaciones"),
             p_evac=numero(self._p_evac, float, "Fracción evacuada"),
             ventana=numero(self._ventana, int, "Ventana de aglomeración"),
+            solo_salidas_del_escenario=self._solo_salidas.get(),
             semilla=self._semilla_o_none())
 
     def calcular_ruta(self) -> None:
