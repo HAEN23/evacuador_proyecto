@@ -362,7 +362,8 @@ def crear_problema(escenario: Escenario, grupos, params: ParametrosAG) -> Proble
             raise ValueError(f"Grupo fuera de la cuadrícula: {grupo.celda}")
     if params.solo_salidas_del_escenario:
         # Candidatas = salidas prefijadas del escenario (sin repetir y no bloqueadas).
-        validas = tuple(sorted({m for m in escenario.metas if escenario.es_transitable(m)}))
+        validas = tuple(sorted({m for m in escenario.metas
+                                if escenario.grid[m[0]][m[1]] == CELDA_LIBRE}))   # R1: solo celdas libres
         if len(validas) < params.k:
             raise ValueError(f"El escenario tiene {len(validas)} salida(s) y se pidieron "
                              f"k = {params.k}: agregue más salidas o reduzca k")

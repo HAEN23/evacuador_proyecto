@@ -21,6 +21,21 @@ from .edicion import DisenoEscenario, DisenoInvalido, Herramienta
 from .genetico import K_PERMITIDOS, Grupo, decodificar, reparar
 from .modelos import Escenario, Posicion
 
+def salidas_utilizables(grid, salidas, d_min: int) -> list[Posicion]:
+    """Salidas colocadas que cumplen R1 (celda libre) y R2 (a d_min o más entre sí).
+
+    Se recorren en orden fila-columna y se descarta la que quede demasiado cerca de
+    otra ya aceptada. Con ellas se fija k cuando el AG debe usar todas las salidas.
+    """
+    aceptadas: list[Posicion] = []
+    for pos in sorted(set(salidas)):
+        if grid[pos[0]][pos[1]] != COSTO_MIN:
+            continue
+        if all(abs(pos[0] - a[0]) + abs(pos[1] - a[1]) >= d_min for a in aceptadas):
+            aceptadas.append(pos)
+    return aceptadas
+
+
 TAMANO_GRUPO_DEFECTO = 4
 TAMANO_GRUPO_MAX = 99
 

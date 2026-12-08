@@ -17,7 +17,7 @@ class TestSalidasPrefijadas(unittest.TestCase):
     def test_las_salidas_elegidas_son_de_las_prefijadas(self):
         metas = [(0, 0), (0, 10), (6, 19), (11, 0), (11, 9), (4, 5)]
         esc, grupos = self._escenario(metas)
-        metas = [m for m in metas if esc.es_transitable(m)]
+        metas = [m for m in metas if esc.grid[m[0]][m[1]] == 1]
         res = optimizar(esc, grupos, ParametrosAG(k=3, generaciones=15, semilla=1,
                                                   solo_salidas_del_escenario=True))
         for conf in res.top3:
@@ -43,7 +43,7 @@ class TestSalidasPrefijadas(unittest.TestCase):
         metas = [(0, 0), (0, 10), (0, 19), (6, 0), (6, 10), (6, 19), (11, 0), (11, 5),
                  (11, 10), (11, 15)]
         esc, grupos = self._escenario(metas)
-        metas = [m for m in metas if esc.es_transitable(m)]
+        metas = [m for m in metas if esc.grid[m[0]][m[1]] == 1]
         k = min(len(metas), 6)
         res = optimizar(esc, grupos, ParametrosAG(k=k, generaciones=5, semilla=1,
                                                   solo_salidas_del_escenario=True))
@@ -52,6 +52,14 @@ class TestSalidasPrefijadas(unittest.TestCase):
             ParametrosAG(k=11)
         with self.assertRaises(ValueError):
             ParametrosAG(k=1)
+
+    def test_salidas_utilizables_respeta_r1_y_r2(self):
+        from evacuador.edicion_ag import salidas_utilizables
+        esc, _ = self._escenario([(0, 0)])
+        grid = [list(f) for f in esc.grid]
+        grid[2][2], grid[2][3], grid[8][8], grid[5][5] = 1, 1, 1, 50
+        u = salidas_utilizables(grid, [(2, 2), (2, 3), (8, 8), (5, 5)], 3)
+        self.assertEqual(u, [(2, 2), (8, 8)])   # (2,3) muy cerca; (5,5) tiene humo
 
 
 if __name__ == "__main__":

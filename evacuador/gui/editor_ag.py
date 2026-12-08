@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import random
+from dataclasses import replace
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from tkinter import ttk
@@ -20,7 +21,7 @@ from typing import Callable, Final, Optional
 
 from ..config import (COLOR_INICIO, COLOR_SALIDA, COSTO_MAX, DIMENSION_MAX, DIMENSION_MIN, UMBRAL_HUMO)
 from ..edicion import Herramienta
-from ..edicion_ag import TAMANO_GRUPO_DEFECTO, TAMANO_GRUPO_MAX, DisenoAG
+from ..edicion_ag import TAMANO_GRUPO_DEFECTO, TAMANO_GRUPO_MAX, DisenoAG, salidas_utilizables
 from ..genetico import (K_MAX, K_MIN, Configuracion, Grupo, ParametrosAG, ResultadoAG,
                         crear_problema, evaluar, optimizar)
 from ..io_grupos import cargar_grupos, generar_grupos, guardar_grupos
@@ -224,8 +225,8 @@ class EditorAG(EditorEscenarios):
         ttk.Checkbutton(parametros, text="Elegir solo entre las salidas del mapa",
                         variable=self._solo_salidas).grid(
             row=len(campos), column=0, columnspan=2, sticky="w", pady=(6, 0))
-        ttk.Label(parametros, text="Marcada: el AG usa solo las salidas que colocó (con k menor "
-                  "que ese número elige las mejores). Desmarcada: busca en cualquier celda libre.",
+        ttk.Label(parametros, text="Marcada: se usan todas las salidas que colocó (en celdas libres y a la distancia "
+                  "mínima) y k se ajusta solo. Desmarcada: el AG busca k salidas en cualquier celda libre.",
                   style="Body.TLabel", wraplength=260, justify="left").grid(
             row=len(campos) + 1, column=0, columnspan=2, sticky="w", pady=(2, 0))
         poner(parametros)
@@ -392,6 +393,14 @@ class EditorAG(EditorEscenarios):
         ventana = self.winfo_toplevel()
         try:
             params = self._leer_parametros()
+            if params.solo_salidas_del_escenario:
+                # Se usan todas las salidas colocadas que cumplen R1 y R2 (k = cuántas son).
+                usables = salidas_utilizables(esc.grid, esc.metas, params.d_min)
+                if len(usables) < 2:
+                    raise ValueError("Coloque al menos 2 salidas en celdas libres (valor 1) y "
+                                     f"separadas {params.d_min} o más casillas entre sí.")
+                params = replace(params, k=min(len(usables), K_MAX))
+                self._k.set(str(params.k))
             self._estado.set(f"Ejecutando el algoritmo genético ({params.generaciones} "
                              "generaciones)…")
             ventana.config(cursor="watch")
