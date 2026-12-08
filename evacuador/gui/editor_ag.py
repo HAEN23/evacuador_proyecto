@@ -67,7 +67,7 @@ class EditorAG(EditorEscenarios):
         self._p_evac = tk.StringVar(value=str(defecto.p_evac))
         self._ventana = tk.StringVar(value=str(defecto.ventana))
         self._semilla = tk.StringVar(value="7")
-        self._solo_salidas = tk.BooleanVar(value=False)
+        self._solo_salidas = tk.BooleanVar(value=True)
         self._ruta_grupos: Optional[str] = None
         super().__init__(padre, estado, al_calcular=al_optimizar, al_volver=al_volver)
         self._herramienta.set(Herramienta.GRUPO.value)
@@ -224,6 +224,10 @@ class EditorAG(EditorEscenarios):
         ttk.Checkbutton(parametros, text="Elegir solo entre las salidas del mapa",
                         variable=self._solo_salidas).grid(
             row=len(campos), column=0, columnspan=2, sticky="w", pady=(6, 0))
+        ttk.Label(parametros, text="Marcada: el AG usa solo las salidas que colocó (con k menor "
+                  "que ese número elige las mejores). Desmarcada: busca en cualquier celda libre.",
+                  style="Body.TLabel", wraplength=260, justify="left").grid(
+            row=len(campos) + 1, column=0, columnspan=2, sticky="w", pady=(2, 0))
         poner(parametros)
         poner(ttk.Separator(panel), pady=16)
 
