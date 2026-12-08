@@ -22,9 +22,8 @@ from .ucs import buscar_ucs
 
 # Valores de k permitidos por la propuesta (conjunto K).
 K_PERMITIDOS = (2, 3, 4)
-# Rango de k que acepta el algoritmo y la interfaz (la propuesta original usaba solo K_PERMITIDOS,
-# que se conserva para el sorteo de escenarios al azar y los experimentos).
-K_MIN, K_MAX = 1, 10
+# Rango de k que acepta el algoritmo y la interfaz (R3: k en {2, 3, 4}).
+K_MIN, K_MAX = 2, 4
 # Cantidad de configuraciones al azar y semilla fija con que se calculan R_ref y T_ref.
 CONFIGS_REF = 30
 SEMILLA_REF = 0

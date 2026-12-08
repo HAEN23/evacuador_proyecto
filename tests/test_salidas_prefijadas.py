@@ -39,28 +39,21 @@ class TestSalidasPrefijadas(unittest.TestCase):
         p = ParametrosAG(k=2, generaciones=10, semilla=3, solo_salidas_del_escenario=True)
         self.assertEqual(optimizar(esc, grupos, p).mejor, optimizar(esc, grupos, p).mejor)
 
-    def test_k_hasta_diez(self):
-        metas = [(0, 0), (0, 10), (0, 19), (6, 0), (6, 10), (6, 19), (11, 0), (11, 5),
-                 (11, 10), (11, 15)]
-        esc, grupos = self._escenario(metas)
-        metas = [m for m in metas if esc.grid[m[0]][m[1]] == 1]
-        k = min(len(metas), 6)
-        res = optimizar(esc, grupos, ParametrosAG(k=k, generaciones=5, semilla=1,
-                                                  solo_salidas_del_escenario=True))
-        self.assertEqual(len(res.mejor.salidas), k)
-        with self.assertRaises(ValueError):
-            ParametrosAG(k=11)
-        with self.assertRaises(ValueError):
-            ParametrosAG(k=0)
+    def test_k_solo_de_2_a_4(self):
+        for k in (0, 1, 5):
+            with self.assertRaises(ValueError):
+                ParametrosAG(k=k)
+        for k in (2, 3, 4):
+            ParametrosAG(k=k)
 
-    def test_una_sola_salida(self):
-        esc, grupos = self._escenario([(11, 19)])
-        res = optimizar(esc, grupos, ParametrosAG(k=1, generaciones=5, semilla=1,
+    def test_con_mas_de_4_salidas_el_ag_elige_4(self):
+        metas = [(0, 0), (0, 10), (0, 19), (6, 0), (6, 10), (6, 19), (11, 0), (11, 10)]
+        esc, grupos = self._escenario(metas)
+        libres = [m for m in metas if esc.grid[m[0]][m[1]] == 1]
+        res = optimizar(esc, grupos, ParametrosAG(k=4, generaciones=5, semilla=1,
                                                   solo_salidas_del_escenario=True))
-        self.assertEqual(res.mejor.salidas, ((11, 19),))
-        self.assertGreater(res.mejor.aptitud, 0)
-        libre = optimizar(esc, grupos, ParametrosAG(k=1, generaciones=5, semilla=1))
-        self.assertEqual(len(libre.mejor.salidas), 1)
+        self.assertEqual(len(res.mejor.salidas), 4)
+        self.assertTrue(set(res.mejor.salidas) <= set(libres))
 
     def test_salidas_utilizables_respeta_r1_y_r2(self):
         from evacuador.edicion_ag import salidas_utilizables

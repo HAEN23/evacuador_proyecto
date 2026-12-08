@@ -168,7 +168,7 @@ class TestProblema(unittest.TestCase):
         self.assertEqual((a.r_ref, a.t_ref), (b.r_ref, b.t_ref))
 
     def test_parametros_invalidos(self):
-        for malos in ({"k": 11}, {"tam_poblacion": 1}, {"elitismo": 20},
+        for malos in ({"k": 5}, {"tam_poblacion": 1}, {"elitismo": 20},
                       {"p_cruza": 1.5}, {"generaciones": 0}, {"d_min": 0},
                       {"p_evac": 0.0}, {"p_evac": 1.2}, {"ventana": 0}):
             with self.assertRaises(ValueError, msg=str(malos)):

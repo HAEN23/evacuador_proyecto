@@ -226,7 +226,7 @@ class EditorAG(EditorEscenarios):
                         variable=self._solo_salidas).grid(
             row=len(campos), column=0, columnspan=2, sticky="w", pady=(6, 0))
         ttk.Label(parametros, text="Marcada: se usan todas las salidas que colocó (en celdas libres y a la distancia "
-                  "mínima) y k se ajusta solo. Desmarcada: el AG busca k salidas en cualquier celda libre.",
+                  "mínima) y k se ajusta solo (de 2 a 4; si hay más, usa las 4 mejores). Desmarcada: el AG busca k salidas en cualquier celda libre.",
                   style="Body.TLabel", wraplength=260, justify="left").grid(
             row=len(campos) + 1, column=0, columnspan=2, sticky="w", pady=(2, 0))
         poner(parametros)
@@ -397,8 +397,8 @@ class EditorAG(EditorEscenarios):
                 # Se usan todas las salidas colocadas que cumplen R1 y R2 (k = cuántas son).
                 usables = salidas_utilizables(esc.grid, esc.metas, params.d_min)
                 if len(usables) < K_MIN:
-                    raise ValueError("Coloque al menos una salida en una celda libre (valor 1); "
-                                     f"varias deben estar separadas {params.d_min} o más casillas.")
+                    raise ValueError(f"Coloque al menos {K_MIN} salidas en celdas libres (valor 1) "
+                                     f"separadas {params.d_min} o más casillas entre sí.")
                 params = replace(params, k=min(len(usables), K_MAX))
                 self._k.set(str(params.k))
             self._estado.set(f"Ejecutando el algoritmo genético ({params.generaciones} "
