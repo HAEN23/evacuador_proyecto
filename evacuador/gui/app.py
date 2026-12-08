@@ -332,7 +332,7 @@ class AplicacionEvacuacion:
             ("Ruta", "Búsqueda de Costo Uniforme (UCS), óptima y completa"),
             ("Movimientos", "Norte, Sur, Este y Oeste"),
             ("Criterio", "Minimizar el riesgo acumulado g(n)"),
-            ("Salidas", "Algoritmo genético con k = 2, 3 o 4 salidas"),
+            ("Salidas", "Algoritmo genético con k = 2 a 10 salidas"),
             ("Aptitud", "O1 · 1/(1+O2) · 1/(1+O3) · 1/(1+O4)"),
         )
         for i, (termino, valor) in enumerate(parametros, start=1):

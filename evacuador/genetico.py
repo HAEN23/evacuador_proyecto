@@ -22,6 +22,9 @@ from .ucs import buscar_ucs
 
 # Valores de k permitidos por la propuesta (conjunto K).
 K_PERMITIDOS = (2, 3, 4)
+# Rango de k que acepta el algoritmo y la interfaz (la propuesta original usaba solo K_PERMITIDOS,
+# que se conserva para el sorteo de escenarios al azar y los experimentos).
+K_MIN, K_MAX = 2, 10
 # Cantidad de configuraciones al azar y semilla fija con que se calculan R_ref y T_ref.
 CONFIGS_REF = 30
 SEMILLA_REF = 0
@@ -60,11 +63,12 @@ class ParametrosAG:
     p_evac: float = 0.90      # porcentaje de personas cuyo tiempo de salida se optimiza
     ventana: int = 5          # segundos que abarca una aglomeración
     separacion_top3: int = 3  # distancia mínima (Manhattan) para considerar distinta una configuración; 0 = sin filtro
+    solo_salidas_del_escenario: bool = False  # True: las k salidas se eligen solo entre las salidas (metas) del escenario
     semilla: int | None = None
 
     def __post_init__(self) -> None:
-        if self.k not in K_PERMITIDOS:
-            raise ValueError(f"k debe estar en {K_PERMITIDOS}")
+        if not K_MIN <= self.k <= K_MAX:
+            raise ValueError(f"k debe estar entre {K_MIN} y {K_MAX}")
         if self.tam_poblacion < 2:
             raise ValueError("La población debe tener al menos 2 individuos")
         if not 0 <= self.elitismo < self.tam_poblacion:
@@ -346,7 +350,9 @@ def _como_grupo(dato) -> Grupo:
 def crear_problema(escenario: Escenario, grupos, params: ParametrosAG) -> ProblemaAG:
     """Valida los datos y calcula R_ref y T_ref una sola vez para el escenario.
 
-    Del escenario solo se usa la cuadrícula; su inicio y sus metas se ignoran.
+    Por defecto solo se usa la cuadrícula: las salidas pueden ir en cualquier celda libre.
+    Con `params.solo_salidas_del_escenario` las k salidas se eligen únicamente entre las
+    salidas (metas) del escenario, que vienen del CSV, del editor o de un generador al azar.
     """
     grupos = tuple(_como_grupo(g) for g in grupos)
     if not grupos:
@@ -354,10 +360,17 @@ def crear_problema(escenario: Escenario, grupos, params: ParametrosAG) -> Proble
     for grupo in grupos:
         if not escenario.dentro(grupo.celda):
             raise ValueError(f"Grupo fuera de la cuadrícula: {grupo.celda}")
-    validas = tuple((f, c) for f in range(escenario.filas) for c in range(escenario.columnas)
-                    if escenario.grid[f][c] == CELDA_LIBRE)
-    if len(validas) < params.k:
-        raise ValueError("No hay celdas libres suficientes para colocar las salidas")
+    if params.solo_salidas_del_escenario:
+        # Candidatas = salidas prefijadas del escenario (sin repetir y no bloqueadas).
+        validas = tuple(sorted({m for m in escenario.metas if escenario.es_transitable(m)}))
+        if len(validas) < params.k:
+            raise ValueError(f"El escenario tiene {len(validas)} salida(s) y se pidieron "
+                             f"k = {params.k}: agregue más salidas o reduzca k")
+    else:
+        validas = tuple((f, c) for f in range(escenario.filas) for c in range(escenario.columnas)
+                        if escenario.grid[f][c] == CELDA_LIBRE)
+        if len(validas) < params.k:
+            raise ValueError("No hay celdas libres suficientes para colocar las salidas")
 
     base = ProblemaAG(escenario.grid, grupos, validas, frozenset(validas), params.k,
                       params.d_min, params.p_evac, params.ventana, 1.0, 1.0)

@@ -75,13 +75,15 @@ def _parser() -> argparse.ArgumentParser:
 
 def _opciones_ag(p: argparse.ArgumentParser, k: int, semilla: bool = True) -> None:
     """Opciones del AG compartidas por `optimizar` y `experimentos-ag`."""
-    p.add_argument("--k", type=int, default=k, help="número de salidas (2, 3 o 4)")
+    p.add_argument("--k", type=int, default=k, help="número de salidas (2 a 10)")
     p.add_argument("--d-min", type=int, default=3, help="distancia Manhattan mínima entre salidas")
     p.add_argument("--poblacion", type=int, default=20)
     p.add_argument("--generaciones", type=int, default=100)
     p.add_argument("--p-evac", type=float, default=0.9,
                    help="fracción de personas para el tiempo T_p, en (0, 1]")
     p.add_argument("--ventana", type=int, default=5, help="segundos de la ventana de aglomeración")
+    p.add_argument("--solo-salidas-del-escenario", action="store_true",
+                   help="elige las k salidas solo entre las salidas (goal) del CSV del escenario")
     if semilla:
         p.add_argument("--semilla", type=int, default=None)
 
@@ -89,6 +91,7 @@ def _opciones_ag(p: argparse.ArgumentParser, k: int, semilla: bool = True) -> No
 def _parametros(args: argparse.Namespace, semilla: int | None = None) -> ParametrosAG:
     return ParametrosAG(tam_poblacion=args.poblacion, generaciones=args.generaciones, k=args.k,
                         d_min=args.d_min, p_evac=args.p_evac, ventana=args.ventana,
+                        solo_salidas_del_escenario=args.solo_salidas_del_escenario,
                         semilla=semilla)
 
 
