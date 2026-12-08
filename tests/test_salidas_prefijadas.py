@@ -51,7 +51,16 @@ class TestSalidasPrefijadas(unittest.TestCase):
         with self.assertRaises(ValueError):
             ParametrosAG(k=11)
         with self.assertRaises(ValueError):
-            ParametrosAG(k=1)
+            ParametrosAG(k=0)
+
+    def test_una_sola_salida(self):
+        esc, grupos = self._escenario([(11, 19)])
+        res = optimizar(esc, grupos, ParametrosAG(k=1, generaciones=5, semilla=1,
+                                                  solo_salidas_del_escenario=True))
+        self.assertEqual(res.mejor.salidas, ((11, 19),))
+        self.assertGreater(res.mejor.aptitud, 0)
+        libre = optimizar(esc, grupos, ParametrosAG(k=1, generaciones=5, semilla=1))
+        self.assertEqual(len(libre.mejor.salidas), 1)
 
     def test_salidas_utilizables_respeta_r1_y_r2(self):
         from evacuador.edicion_ag import salidas_utilizables

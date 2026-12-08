@@ -396,9 +396,9 @@ class EditorAG(EditorEscenarios):
             if params.solo_salidas_del_escenario:
                 # Se usan todas las salidas colocadas que cumplen R1 y R2 (k = cuántas son).
                 usables = salidas_utilizables(esc.grid, esc.metas, params.d_min)
-                if len(usables) < 2:
-                    raise ValueError("Coloque al menos 2 salidas en celdas libres (valor 1) y "
-                                     f"separadas {params.d_min} o más casillas entre sí.")
+                if len(usables) < K_MIN:
+                    raise ValueError("Coloque al menos una salida en una celda libre (valor 1); "
+                                     f"varias deben estar separadas {params.d_min} o más casillas.")
                 params = replace(params, k=min(len(usables), K_MAX))
                 self._k.set(str(params.k))
             self._estado.set(f"Ejecutando el algoritmo genético ({params.generaciones} "
