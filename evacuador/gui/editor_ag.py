@@ -68,7 +68,6 @@ class EditorAG(EditorEscenarios):
         self._p_evac = tk.StringVar(value=str(defecto.p_evac))
         self._ventana = tk.StringVar(value=str(defecto.ventana))
         self._semilla = tk.StringVar(value="7")
-        self._solo_salidas = tk.BooleanVar(value=True)
         self._ruta_grupos: Optional[str] = None
         super().__init__(padre, estado, al_calcular=al_optimizar, al_volver=al_volver)
         self._herramienta.set(Herramienta.GRUPO.value)
@@ -222,13 +221,6 @@ class EditorAG(EditorEscenarios):
             else:
                 campo = ttk.Entry(parametros, textvariable=variable, width=8)
             campo.grid(row=i, column=1, sticky="e", padx=(12, 0), pady=2)
-        ttk.Checkbutton(parametros, text="Elegir solo entre las salidas del mapa",
-                        variable=self._solo_salidas).grid(
-            row=len(campos), column=0, columnspan=2, sticky="w", pady=(6, 0))
-        ttk.Label(parametros, text="Marcada: se usan todas las salidas que colocó (en celdas libres y a la distancia "
-                  "mínima) y k se ajusta solo (de 2 a 4; si hay más, usa las 4 mejores). Desmarcada: el AG busca k salidas en cualquier celda libre.",
-                  style="Body.TLabel", wraplength=260, justify="left").grid(
-            row=len(campos) + 1, column=0, columnspan=2, sticky="w", pady=(2, 0))
         poner(parametros)
         poner(ttk.Separator(panel), pady=16)
 
@@ -375,7 +367,7 @@ class EditorAG(EditorEscenarios):
             generaciones=numero(self._generaciones, int, "Generaciones"),
             p_evac=numero(self._p_evac, float, "Fracción evacuada"),
             ventana=numero(self._ventana, int, "Ventana de aglomeración"),
-            solo_salidas_del_escenario=self._solo_salidas.get(),
+            solo_salidas_del_escenario=True,   # siempre se usan las salidas colocadas en el mapa
             semilla=self._semilla_o_none())
 
     def calcular_ruta(self) -> None:
