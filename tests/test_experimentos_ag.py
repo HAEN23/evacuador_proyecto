@@ -116,7 +116,7 @@ class TestCliOptimizar(unittest.TestCase):
                              ["historial.csv", "top3.csv"])
 
     def test_errores_esperables_devuelven_1(self):
-        for args, mensaje in ((["--k", "5"], "k debe estar"),
+        for args, mensaje in ((["--k", "11"], "k debe estar"),
                               (["--grafico"], "--salida"),
                               (["--p-evac", "0"], "p_evac")):
             with self.subTest(args=args):
