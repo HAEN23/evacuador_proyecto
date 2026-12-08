@@ -39,14 +39,14 @@ class TestSalidasPrefijadas(unittest.TestCase):
         p = ParametrosAG(k=2, generaciones=10, semilla=3, solo_salidas_del_escenario=True)
         self.assertEqual(optimizar(esc, grupos, p).mejor, optimizar(esc, grupos, p).mejor)
 
-    def test_k_solo_de_2_a_4(self):
-        for k in (0, 1, 5):
+    def test_k_de_2_a_10(self):
+        for k in (0, 1, 11):
             with self.assertRaises(ValueError):
                 ParametrosAG(k=k)
-        for k in (2, 3, 4):
+        for k in range(2, 11):
             ParametrosAG(k=k)
 
-    def test_con_mas_de_4_salidas_el_ag_elige_4(self):
+    def test_con_mas_salidas_que_k_el_ag_elige_k(self):
         metas = [(0, 0), (0, 10), (0, 19), (6, 0), (6, 10), (6, 19), (11, 0), (11, 10)]
         esc, grupos = self._escenario(metas)
         libres = [m for m in metas if esc.grid[m[0]][m[1]] == 1]

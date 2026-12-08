@@ -75,7 +75,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def _opciones_ag(p: argparse.ArgumentParser, k: int, semilla: bool = True) -> None:
     """Opciones del AG compartidas por `optimizar` y `experimentos-ag`."""
-    p.add_argument("--k", type=int, default=k, help="número de salidas (2, 3 o 4)")
+    p.add_argument("--k", type=int, default=k, help="número de salidas (2 a 10)")
     p.add_argument("--d-min", type=int, default=3, help="distancia Manhattan mínima entre salidas")
     p.add_argument("--poblacion", type=int, default=20)
     p.add_argument("--generaciones", type=int, default=100)
