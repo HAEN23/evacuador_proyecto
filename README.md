@@ -1,7 +1,13 @@
-# Sistema de Evacuación Táctica (UCS)
+# Sistema de Evacuación Táctica: UCS (proyecto 1) y EvacuAG (proyecto 2)
 
-Planificación de rutas de evacuación de menor riesgo acumulado en una planta
-industrial modelada como cuadrícula estática, usando Búsqueda de Costo Uniforme (UCS).
+Planta industrial subterránea modelada como cuadrícula estática, con humo tóxico.
+
+- **Proyecto 1, UCS:** planificación de la ruta de evacuación de menor riesgo acumulado
+  con Búsqueda de Costo Uniforme.
+- **Proyecto 2, EvacuAG:** un **algoritmo genético** que decide dónde ubicar las salidas
+  de emergencia para que evacúen todos los grupos de personas con poco riesgo, poco tiempo
+  y poca aglomeración. Usa el UCS del proyecto 1 como función de evaluación.
+
 Incluye una línea de comandos y una interfaz gráfica de escritorio.
 
 **Integrantes:** Heber Alexander Escobar Nuricumbo, Edy Jordan González Abarca  
@@ -44,7 +50,62 @@ propaga), discreto, de un solo agente y conocido.
 - Si no hay ruta, lo reporta sin fallar e indica cuántos nodos exploró.
 
 UCS **no es un algoritmo genético**: es una búsqueda sistemática y no informada.
-Los algoritmos genéticos son metaheurísticas de optimización, otra familia.
+Los algoritmos genéticos son metaheurísticas de optimización, otra familia; por eso
+EvacuAG se construyó aparte y solo **llama** a UCS para evaluar cada configuración.
+
+## EvacuAG: algoritmo genético para ubicar salidas
+
+**Problema.** Dada la planta con humo y varios **grupos de personas** (fila, columna,
+tamaño), elegir las posiciones de **k salidas** (2 a 10) que mejoren la evacuación.
+
+**Individuo.** Lista de `2k` números reales en [0, 1]: `[x1, y1, x2, y2, ...]`. Cada par
+se decodifica a una celda (`fila = int(y*(F-1)+0.5)`, `col = int(x*(C-1)+0.5)`) y se
+**repara** a la celda libre válida más cercana, con distancia Manhattan mínima `d_min`
+entre salidas (por defecto 3).
+
+**Aptitud** (en [0, 1], mayor es mejor):
+
+```
+Aptitud = O1 · 1/(1+O2) · 1/(1+O3) · 1/(1+O4)
+```
+
+| Objetivo | Significado | Se busca |
+|---|---|---|
+| O1 | Personas que salen / total | Maximizar |
+| O2 | Riesgo por persona / referencia (R_ref) | Minimizar |
+| O3 | Tiempo en que sale el 90 % (T90) / referencia (T_ref) | Minimizar |
+| O4 | Personas en la peor ventana de 5 s de una salida / personas que salen | Minimizar |
+
+Para evaluar una configuración se ejecuta **un UCS por grupo** con todas las salidas como
+metas: cada grupo va a la salida de **menor riesgo acumulado** (no necesariamente la
+misma para todos). 1 casilla = 1 s. Un grupo sin ruta no cuenta en O1.
+
+**Operadores.** Población 20, 100 generaciones. Selección por torneo de 3, cruza
+aritmética (p = 0.80, un solo α por hijo), mutación gaussiana (p individuo 0.30, p gen 0.25,
+σ = 0.30), elitismo de 2 individuos. Una caché evita reevaluar configuraciones repetidas y
+todo es reproducible con la semilla. El resultado incluye el **top 3** de configuraciones
+distintas.
+
+### Salidas que coloca el usuario
+
+- **Interfaz gráfica:** el AG usa **todas las salidas colocadas en el mapa** (a mano,
+  desde un CSV o generadas al azar) que estén en celdas libres (valor 1) y separadas por
+  `d_min` o más. **k se ajusta solo** a ese número (máximo 10). Hacen falta al menos 2.
+  Las salidas al azar no caen sobre grupos de personas.
+- **Terminal:** `optimizar` busca las salidas en cualquier celda libre. Con
+  `--solo-salidas-del-escenario` elige únicamente entre las salidas (`goal=`) del CSV.
+
+### Archivos de ejemplo (`data/`)
+
+| Caso | Escenario | Grupos | k | Aptitud (semilla 1) |
+|---|---|---|---|---|
+| 1. Humo moderado | `b_humo_moderado.csv` | `grupos_b.csv` | 3 | 0.2773 |
+| 2. Mucho humo | `c_mucho_humo.csv` | `grupos_c.csv` | 2 | 0.2695 (igual al óptimo exhaustivo) |
+| 3. Mapa grande | `d_mapa_grande.csv` | `grupos_d.csv` | 4 | 0.4210 |
+| 4. Grupo atrapado | `f_grupo_atrapado.csv` | `grupos_f.csv` | 2 | 0.2685 (O1 = 90.3 %) |
+
+Formato de grupos: `fila,columna,tamano` (una fila por grupo). Los resultados completos
+del informe están en `docs/RESULTADOS_AG.md` y `docs/resultados_ag/`.
 
 ## Requisitos
 
@@ -80,6 +141,24 @@ humo, inicio, salida y zoom), calcular la ruta y ver el mapa de riesgo con las m
 Si no existe ruta, muestra el aviso de **situación crítica**.
 También funciona `python -m evacuador.gui`.
 
+Para EvacuAG, en el menú **Algoritmo genético**: abrir un escenario, colocar o generar
+grupos y salidas, elegir los parámetros y pulsar **Ejecutar algoritmo genético (F5)**.
+El resultado muestra el mapa del top 3, la evolución, la curva de evacuación, la
+comparación con *sus salidas* y las tablas por generación.
+
+### Algoritmo genético por terminal
+
+```
+python -m evacuador optimizar data/b_humo_moderado.csv --grupos data/grupos_b.csv --k 3 --semilla 1
+python -m evacuador optimizar data/b_humo_moderado.csv --grupos data/grupos_b.csv --k 3 --semilla 1 --salida salida_ag --grafico
+python -m evacuador experimentos-ag --help      # AG contra azar y búsqueda exhaustiva
+python -m evacuador ajuste-ag --help            # barrido de sigma y elitismo
+```
+
+Parámetros de `optimizar`: `--k`, `--d-min`, `--poblacion`, `--generaciones`, `--p-evac`,
+`--ventana`, `--semilla`, `--salida CARPETA` (guarda `historial.csv` y `top3.csv`) y
+`--solo-salidas-del-escenario`. Con `--grafico` genera las figuras (requiere matplotlib).
+
 ### Formato CSV
 
 ```
@@ -95,11 +174,11 @@ Con varias salidas: `goal=11,19;0,19`.
 python -m unittest discover -s tests -v
 ```
 
-Son **39 pruebas**: UCS (óptimo, sin ruta, varias salidas), modelos, generador y CSV,
-experimentos, lógica del editor, dibujo del mapa y reglas de arquitectura.
-Las 3 pruebas del dibujo del mapa requieren `matplotlib` y `numpy`; sin ellos se
-saltan y solo corren 36. Instale antes `pip install -r requirements.txt` para que
-corran las 39.
+Son **126 pruebas**: UCS (óptimo, sin ruta, varias salidas), modelos, generador y CSV,
+experimentos, lógica del editor, el algoritmo genético (decodificación, reparación,
+operadores, aptitud, reproducibilidad, salidas del escenario), dibujo de mapas y reglas de
+arquitectura. Las pruebas del dibujo requieren `matplotlib` y `numpy`; sin ellos se
+saltan. Instale antes `pip install -r requirements.txt` para que corran todas.
 
 ## Experimentos
 
@@ -161,12 +240,19 @@ presentación (terminal e interfaz gráfica) que usan el mismo núcleo.
 | `edicion.py` | Lógica del editor: herramientas de pintura, inicio/salida únicos, validación | Importar `tkinter` |
 | `visualizacion.py` | ASCII, animación y `dibujar_mapa` (el único lugar donde se dibuja el mapa) | Modificar datos ni calcular rutas |
 | `experimentos.py` | Correr UCS en varios escenarios y armar la tabla | Imprimir ni escribir archivos |
+| `genetico.py` | **EvacuAG**: decodificar, reparar, aptitud (`evaluar`), operadores y `optimizar` | Dibujar ni imprimir |
+| `io_grupos.py` | Guardar y cargar el CSV de grupos de personas | Conocer el algoritmo |
+| `edicion_ag.py` | Lógica del editor del AG: grupos, salidas, salidas utilizables | Importar `tkinter` |
+| `experimentos_ag.py` | AG contra azar y búsqueda exhaustiva, barrido de parámetros | Imprimir ni escribir archivos |
+| `visualizacion_ag.py` | Figuras del AG; reciben figura y ejes (`matplotlib` solo dentro de las funciones) | Modificar datos |
 | `cli.py` | Leer argumentos y conectar las piezas | Contener lógica de negocio |
 | `gui/tema.py` | Paleta, tipografía y estilos de la interfaz | Importar otras vistas |
 | `gui/dialogos.py` | Diálogo «Guardar como CSV» compartido por el editor y la vista de resultado | Importar otras vistas |
 | `gui/app.py` | Ventana principal, menús y navegación entre vistas (única que conoce a las demás vistas) | Contener lógica de negocio |
 | `gui/editor.py` | Dibuja el editor y le pasa los clics a `edicion.py` | Decidir qué hace cada herramienta |
 | `gui/resultado.py` | Métricas y marco del mapa (el dibujo lo hace `visualizacion.py`) | Calcular rutas ni dibujar por su cuenta |
+| `gui/editor_ag.py` | Editor del AG: grupos, salidas, parámetros y ejecución | Decidir reglas (las tiene `edicion_ag.py`) |
+| `gui/resultado_ag.py` | Pestañas de resultados del AG (el dibujo lo hace `visualizacion_ag.py`) | Calcular ni dibujar por su cuenta |
 
 ### Principios de diseño
 
@@ -241,6 +327,11 @@ Mensajes de commit claros: `Agrega script de experimentos`, no `cambios`.
 - [x] Refactor de la interfaz: subpaquete `gui/`, `tema.py` (sin importaciones circulares), `edicion.py` (lógica del editor sin `tkinter`), `dibujar_mapa` compartido, sin estado global y comando `python -m evacuador gui`
 - [x] Informe: PEAS, modelo, algoritmo, experimentos, análisis, limitaciones, conclusiones
 - [x] Pull Request final de `develop` a `main`
+- [x] **EvacuAG** (proyecto 2): algoritmo genético con aptitud multiobjetivo, top 3, caché y reproducibilidad por semilla
+- [x] Comandos `optimizar`, `experimentos-ag` y `ajuste-ag`; editor y resultados del AG en la interfaz
+- [x] Comparación con salidas al azar y búsqueda exhaustiva; ajuste de sigma (0.10 → 0.30) validado con semillas nuevas
+- [x] Salidas colocadas por el usuario (CSV, editor o azar) y k de 2 a 10
+- [x] 126 pruebas automáticas
 
 ### Limitaciones conocidas (para el informe)
 - El ambiente es **estático**: el humo no se propaga durante la evacuación.
@@ -248,6 +339,12 @@ Mensajes de commit claros: `Agrega script de experimentos`, no `cambios`.
 - El generador coloca inicio y salida en esquinas opuestas.
 - Las vistas de la interfaz gráfica se verificaron a mano; solo su lógica (`edicion.py`) tiene pruebas automáticas.
 - Sin movimientos diagonales y un solo agente.
+- **EvacuAG:** cada grupo se mueve como una sola entidad por la ruta de menor riesgo, sin
+  simular el movimiento ni colas en las salidas; la aglomeración O4 se estima con una
+  ventana de 5 s. Los grupos eligen salida por riesgo, no por capacidad, así que la carga
+  solo se reparte moviendo las salidas.
+- Es una metaheurística: no garantiza el óptimo (solo se comprobó contra la búsqueda exhaustiva con k = 2).
+- Los experimentos del informe usan k = 2, 3 y 4, aunque el sistema acepta hasta 10.
 
 ### Trabajo futuro
 - Humo dinámico con replanificación.
@@ -255,3 +352,4 @@ Mensajes de commit claros: `Agrega script de experimentos`, no `cambios`.
 - Comparación con BFS y Dijkstra.
 - Varios agentes.
 - Costos no lineales respecto a la concentración de tóxico.
+- EvacuAG: simulación de colas en las salidas, humo que se propaga, optimización multiobjetivo (frente de Pareto) y criterio de paro por estancamiento.
