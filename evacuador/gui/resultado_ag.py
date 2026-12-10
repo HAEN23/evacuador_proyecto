@@ -24,6 +24,7 @@ from typing import Callable, Optional
 
 from .. import experimentos_ag as exp_ag
 from ..edicion_ag import salidas_no_tomadas
+from ..explicacion_ag import razon_diferencia
 from ..genetico import Configuracion, Grupo, ParametrosAG, ResultadoAG
 from ..modelos import Escenario
 from .tema import COLORES
@@ -378,9 +379,12 @@ def texto_mapa(conf: Configuracion, puesto: int, mejor: Configuracion, personas:
         partes.append("Las X rojas son grupos que no pueden llegar a ninguna salida.")
     if puesto > 1:
         diferencia = mejor.aptitud - conf.aptitud
-        partes.append(f"Su aptitud es {diferencia:.4f} menor que la del mapa #1."
-                      if diferencia >= 0.00005 else
-                      "Su aptitud es prácticamente igual a la del mapa #1.")
+        if diferencia >= 0.00005:
+            partes.append(f"Su aptitud es {diferencia:.4f} menor que la del mapa #1. "
+                          "La diferencia viene "
+                          + razon_diferencia(mejor, conf, "el mapa #1", "este mapa"))
+        else:
+            partes.append("Su aptitud es prácticamente igual a la del mapa #1.")
     partes.append("Cómo leer el mapa:\n"
                   "  • Amarillo: aire limpio. Rojo: mucho humo.\n"
                   "  • Negro: muro.\n"
@@ -424,12 +428,14 @@ def texto_curvas(resultado: ResultadoAG) -> str:
 def texto_comparacion(ag: Configuracion, manual: Configuracion) -> str:
     """Explicación de la comparación entre las salidas del AG y las del editor."""
     if manual.aptitud > ag.aptitud:
-        veredicto = "Sus salidas obtuvieron mejor aptitud que las del algoritmo."
+        veredicto = ("Sus salidas obtuvieron mejor aptitud que las del algoritmo. La diferencia "
+                     "viene " + razon_diferencia(manual, ag, "las suyas", "las del algoritmo"))
     elif manual.aptitud == ag.aptitud:
         veredicto = "Sus salidas y las del algoritmo empatan."
     else:
         veredicto = (f"Las salidas del algoritmo son mejores: su aptitud es "
-                     f"{ag.aptitud - manual.aptitud:.4f} mayor.")
+                     f"{ag.aptitud - manual.aptitud:.4f} mayor. La diferencia viene "
+                     + razon_diferencia(ag, manual, "las del algoritmo", "las suyas"))
     return ("A la izquierda está la mejor ubicación que encontró el algoritmo; a la "
             "derecha, las salidas que usted colocó en el editor. Ambas se califican "
             "igual.\n\n"

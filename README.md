@@ -174,7 +174,7 @@ Con varias salidas: `goal=11,19;0,19`.
 python -m unittest discover -s tests -v
 ```
 
-Son **126 pruebas**: UCS (óptimo, sin ruta, varias salidas), modelos, generador y CSV,
+Son **135 pruebas**: UCS (óptimo, sin ruta, varias salidas), modelos, generador y CSV,
 experimentos, lógica del editor, el algoritmo genético (decodificación, reparación,
 operadores, aptitud, reproducibilidad, salidas del escenario), dibujo de mapas y reglas de
 arquitectura. Las pruebas del dibujo requieren `matplotlib` y `numpy`; sin ellos se
@@ -243,6 +243,7 @@ presentación (terminal e interfaz gráfica) que usan el mismo núcleo.
 | `genetico.py` | **EvacuAG**: decodificar, reparar, aptitud (`evaluar`), operadores y `optimizar` | Dibujar ni imprimir |
 | `io_grupos.py` | Guardar y cargar el CSV de grupos de personas | Conocer el algoritmo |
 | `edicion_ag.py` | Lógica del editor del AG: grupos, salidas, salidas utilizables | Importar `tkinter` |
+| `explicacion_ag.py` | Texto que explica por qué una configuración tiene más aptitud que otra | Importar `tkinter` |
 | `experimentos_ag.py` | AG contra azar y búsqueda exhaustiva, barrido de parámetros | Imprimir ni escribir archivos |
 | `visualizacion_ag.py` | Figuras del AG; reciben figura y ejes (`matplotlib` solo dentro de las funciones) | Modificar datos |
 | `cli.py` | Leer argumentos y conectar las piezas | Contener lógica de negocio |
@@ -331,7 +332,7 @@ Mensajes de commit claros: `Agrega script de experimentos`, no `cambios`.
 - [x] Comandos `optimizar`, `experimentos-ag` y `ajuste-ag`; editor y resultados del AG en la interfaz
 - [x] Comparación con salidas al azar y búsqueda exhaustiva; ajuste de sigma (0.10 → 0.30) validado con semillas nuevas
 - [x] Salidas colocadas por el usuario (CSV, editor o azar) y k de 2 a 10
-- [x] 126 pruebas automáticas
+- [x] 135 pruebas automáticas
 
 ### Limitaciones conocidas (para el informe)
 - El ambiente es **estático**: el humo no se propaga durante la evacuación.
