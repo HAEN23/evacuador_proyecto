@@ -367,7 +367,8 @@ class EditorAG(EditorEscenarios):
             generaciones=numero(self._generaciones, int, "Generaciones"),
             p_evac=numero(self._p_evac, float, "Fracción evacuada"),
             ventana=numero(self._ventana, int, "Ventana de aglomeración"),
-            solo_salidas_del_escenario=True,   # siempre se usan las salidas colocadas en el mapa
+            # Con salidas colocadas se usan esas; sin ninguna, el AG busca libremente k salidas.
+            solo_salidas_del_escenario=bool(self._diseno.salidas),
             semilla=self._semilla_o_none())
 
     def calcular_ruta(self) -> None:
