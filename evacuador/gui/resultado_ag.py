@@ -23,6 +23,7 @@ from tkinter import filedialog, messagebox, ttk
 from typing import Callable, Optional
 
 from .. import experimentos_ag as exp_ag
+from ..edicion_ag import salidas_no_tomadas
 from ..genetico import Configuracion, Grupo, ParametrosAG, ResultadoAG
 from ..modelos import Escenario
 from .tema import COLORES
@@ -56,6 +57,8 @@ class VistaResultadoAG(ttk.Frame):
         self._params = params
         self._resultado = resultado
         self._manual = manual
+        # Salidas puestas por el usuario, solo cuando el AG debía elegir entre ellas.
+        self._colocadas = manual.salidas if manual and params.solo_salidas_del_escenario else ()
         self._al_guardar = al_guardar
         self._lienzos: list[object] = []   # referencias a los lienzos de matplotlib
 
@@ -221,10 +224,13 @@ class VistaResultadoAG(ttk.Frame):
         for i, conf in enumerate(self._resultado.top3, start=1):
             figura = Figure(figsize=(9, 6), dpi=100, facecolor=COLORES["superficie"],
                             layout="constrained")
-            vis.dibujar_mapa_detallado(figura, self._escenario, self._grupos, conf, i)
+            vis.dibujar_mapa_detallado(figura, self._escenario, self._grupos, conf, i,
+                                       self._colocadas, self._params.d_min)
             texto = texto_mapa(conf, i, self._resultado.mejor,
                                sum(g.tamano for g in self._grupos),
-                               self._params.ventana)
+                               self._params.ventana,
+                               salidas_no_tomadas(self._escenario.grid, self._colocadas,
+                                                  conf.salidas, self._params.d_min))
             fichas.add(self._incrustar(fichas, figura, texto), text=f"Mapa #{i}")
         return fichas
 
@@ -330,7 +336,8 @@ class VistaResultadoAG(ttk.Frame):
             try:
                 from .. import visualizacion_ag as vis
                 archivos += [r.name for r in vis.guardar_figuras(
-                    destino, self._escenario, self._grupos, self._resultado)]
+                    destino, self._escenario, self._grupos, self._resultado,
+                    self._colocadas, self._params.d_min)]
             except RuntimeError:
                 pass  # sin matplotlib solo se exportan los CSV
         except OSError as exc:
@@ -348,7 +355,7 @@ _PUESTOS = {1: "la mejor", 2: "la segunda mejor", 3: "la tercera mejor"}
 
 
 def texto_mapa(conf: Configuracion, puesto: int, mejor: Configuracion, personas: int,
-               ventana: int) -> str:
+               ventana: int, no_tomadas: list | None = None) -> str:
     """Explicación sencilla de una configuración del top 3."""
     salidas = "\n".join(f"  • ({f}, {c}): llegan {n} personas"
                          for (f, c), n in zip(conf.salidas, conf.personas_por_salida))
@@ -363,6 +370,10 @@ def texto_mapa(conf: Configuracion, puesto: int, mejor: Configuracion, personas:
         f"En la salida más llena llegan hasta {conf.aglomeracion_max} personas en "
         f"{ventana} s.",
     ]
+    if no_tomadas:
+        lineas = "\n".join(f"  • ({f}, {c}): {motivo}" for (f, c), motivo in no_tomadas)
+        partes.append("Salidas que colocó y esta configuración no usa (estrellas grises):\n"
+                      + lineas)
     if conf.o1 < 1:
         partes.append("Las X rojas son grupos que no pueden llegar a ninguna salida.")
     if puesto > 1:
@@ -375,6 +386,7 @@ def texto_mapa(conf: Configuracion, puesto: int, mejor: Configuracion, personas:
                   "  • Negro: muro.\n"
                   "  • Círculo verde: grupo (más grande, más personas).\n"
                   "  • Estrella azul: salida.\n"
+                  "  • Estrella gris: salida colocada por usted que no se usó.\n"
                   "  • Línea: camino de cada grupo.")
     return "\n\n".join(partes)
 

@@ -87,3 +87,37 @@ class TestSalidasPrefijadas(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestKMenorQueLasColocadas(unittest.TestCase):
+    """Con más salidas colocadas que k, el AG elige las mejores y entrega varios mapas."""
+
+    def test_elige_k_de_las_colocadas_y_hay_varias_configuraciones(self):
+        from evacuador.edicion_ag import salidas_utilizables
+        esc = cargar_csv(RUTA + "b_humo_moderado.csv")
+        grupos = cargar_grupos(RUTA + "grupos_b.csv")
+        candidatas = [(0, 1), (1, 2), (6, 19), (11, 9), (5, 19), (9, 7), (11, 0)]
+        esc = Escenario.desde_listas(esc.grid, esc.inicio, candidatas)
+        usables = salidas_utilizables(esc.grid, esc.metas, 3)
+        self.assertGreater(len(usables), 3)   # más candidatas válidas que k
+        res = optimizar(esc, grupos, ParametrosAG(k=3, generaciones=15, semilla=1,
+                                                  solo_salidas_del_escenario=True))
+        self.assertGreater(len(res.top3), 1)
+        for conf in res.top3:
+            self.assertEqual(len(conf.salidas), 3)
+            self.assertTrue(set(conf.salidas) <= set(candidatas), conf.salidas)
+
+    def test_motivos_de_las_salidas_no_tomadas(self):
+        from evacuador.edicion_ag import salidas_no_tomadas
+        grid = [[1, 1, 1, 1, 1, 1, 1, 1],
+                [0, 0, 0, 0, 0, 0, 0, 0],
+                [1, 5, 1, 1, 1, 1, 1, 1]]
+        colocadas = [(0, 0), (0, 1), (0, 5), (1, 3), (2, 1), (2, 7)]
+        no = dict(salidas_no_tomadas(grid, colocadas, elegidas=[(0, 0), (2, 7)], d_min=3))
+        self.assertNotIn((0, 0), no)               # elegida
+        self.assertNotIn((2, 7), no)               # elegida
+        self.assertIn("a menos de 3", no[(0, 1)])  # pegada a la elegida (0, 0)
+        self.assertIn("prefirió otras", no[(0, 5)])  # válida, pero no elegida
+        self.assertIn("muro", no[(1, 3)])
+        self.assertIn("humo", no[(2, 1)])
+

@@ -46,6 +46,20 @@ class TestFiguras(unittest.TestCase):
         self.assertEqual(list(ejes.get_xticks()), list(range(5)))
         self.assertEqual(len(ejes.texts), 2)   # una etiqueta por salida
 
+    def test_mapa_detallado_dibuja_las_salidas_colocadas_no_usadas(self):
+        from matplotlib.figure import Figure
+
+        res = optimizar(ESC, [(0, 1, 2)],
+                        ParametrosAG(k=2, d_min=3, tam_poblacion=4, generaciones=3, semilla=1))
+        extra = [(0, 2)]   # salida colocada por el usuario que la configuración no usa
+        figura = Figure()
+        dibujar_mapa_detallado(figura, ESC, [(0, 1, 2)], res.mejor, 1,
+                               colocadas=tuple(res.mejor.salidas) + tuple(extra), d_min=3)
+        ejes = figura.axes[0]
+        etiquetas = [t.get_text() for t in ejes.texts]
+        self.assertEqual(len(etiquetas), 3)   # 2 salidas del AG + 1 no usada
+        self.assertTrue(any("no usada" in e for e in etiquetas))
+
     def test_cli_optimizar_con_salida_y_grafico(self):
         with tempfile.TemporaryDirectory() as tmp:
             codigo = cli.main(["optimizar", str(DATA / "a_sin_humo.csv"),

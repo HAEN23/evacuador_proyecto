@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import os
 import random
-from dataclasses import replace
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from tkinter import ttk
@@ -387,13 +386,13 @@ class EditorAG(EditorEscenarios):
         try:
             params = self._leer_parametros()
             if params.solo_salidas_del_escenario:
-                # Se usan todas las salidas colocadas que cumplen R1 y R2 (k = cuántas son).
+                # El AG elige las k mejores entre las salidas colocadas; las que no use se
+                # dibujan en gris en el resultado, con el motivo.
                 usables = salidas_utilizables(esc.grid, esc.metas, params.d_min)
-                if len(usables) < K_MIN:
-                    raise ValueError(f"Coloque al menos {K_MIN} salidas en celdas libres (valor 1) "
-                                     f"separadas {params.d_min} o más casillas entre sí.")
-                params = replace(params, k=min(len(usables), K_MAX))
-                self._k.set(str(params.k))
+                if len(usables) < params.k:
+                    raise ValueError(f"Colocó {len(usables)} salida(s) válida(s) (en celdas libres "
+                                     f"y separadas {params.d_min} o más casillas) y pidió k = "
+                                     f"{params.k}. Coloque más salidas o reduzca k.")
             self._estado.set(f"Ejecutando el algoritmo genético ({params.generaciones} "
                              "generaciones)…")
             ventana.config(cursor="watch")

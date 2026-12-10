@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .config import (BLOQUEADA, COLOR_ALERTA, COLOR_BLOQUEADA, COLOR_INICIO, COLOR_RUTA,
-                     COLOR_SALIDA, COSTO_MAX, COSTO_MIN)
+from .config import (BLOQUEADA, COLOR_ALERTA, COLOR_BLOQUEADA, COLOR_INICIO, COLOR_NO_TOMADA,
+                     COLOR_RUTA, COLOR_SALIDA, COSTO_MAX, COSTO_MIN)
 from .genetico import Configuracion, Grupo, ResultadoAG
 from .modelos import Escenario, Posicion
 from .ucs import buscar_ucs
@@ -58,10 +58,13 @@ def dibujar_evolucion(figura, ejes, resultado: ResultadoAG) -> None:
 
 
 def dibujar_configuracion(figura, ejes, escenario: Escenario, grupos, conf: Configuracion,
-                          titulo: str = "", barra: bool = True) -> None:
+                          titulo: str = "", barra: bool = True,
+                          no_tomadas: list | None = None) -> None:
     """Mapa de riesgo con las salidas de `conf` y la ruta de cada grupo.
 
     Mismo estilo que `visualizacion.dibujar_mapa`: muros oscuros y humo en escala YlOrRd.
+    `no_tomadas` son las salidas colocadas por el usuario que esta configuración no usa
+    (lista de (celda, motivo)); se dibujan en gris para que sigan visibles.
     """
     import numpy as np
     from matplotlib import colormaps
@@ -92,6 +95,10 @@ def dibujar_configuracion(figura, ejes, escenario: Escenario, grupos, conf: Conf
         ejes.scatter([g.celda[1] for g in sin_ruta], [g.celda[0] for g in sin_ruta],
                      s=80, c=COLOR_ALERTA, marker="X", edgecolors="white", zorder=4,
                      label="Grupo sin ruta")
+    if no_tomadas:
+        ejes.scatter([c for (_, c), _ in no_tomadas], [f for (f, _), _ in no_tomadas],
+                     c=COLOR_NO_TOMADA, edgecolors="white", marker="*", s=260, zorder=4,
+                     label="Salida colocada, no tomada en cuenta")
     if conf.salidas:
         ejes.scatter([c for _, c in conf.salidas], [f for f, _ in conf.salidas],
                      c=COLOR_SALIDA, edgecolors="white", marker="*", s=320, zorder=5,
@@ -103,15 +110,28 @@ def dibujar_configuracion(figura, ejes, escenario: Escenario, grupos, conf: Conf
     ejes.yaxis.set_major_locator(MaxNLocator(integer=True))
 
 
-def dibujar_top3(figura, escenario: Escenario, grupos, resultado: ResultadoAG) -> None:
-    """Las (hasta) tres mejores configuraciones lado a lado sobre `figura`."""
+def _no_tomadas(escenario: Escenario, colocadas, conf: Configuracion, d_min: int) -> list:
+    """Salidas colocadas por el usuario que `conf` no usa, con su motivo."""
+    if not colocadas:
+        return []
+    from .edicion_ag import salidas_no_tomadas
+    return salidas_no_tomadas(escenario.grid, colocadas, conf.salidas, d_min)
+
+
+def dibujar_top3(figura, escenario: Escenario, grupos, resultado: ResultadoAG,
+                 colocadas=(), d_min: int = 3) -> None:
+    """Las (hasta) tres mejores configuraciones lado a lado sobre `figura`.
+
+    `colocadas` son las salidas puestas por el usuario: las que una configuración no usa
+    se dibujan en gris."""
     import matplotlib.patches as mpatches
 
     n = len(resultado.top3)
     lista_ejes = figura.subplots(1, n, squeeze=False)[0]
     for i, (ejes, conf) in enumerate(zip(lista_ejes, resultado.top3), start=1):
         dibujar_configuracion(figura, ejes, escenario, grupos, conf,
-                              titulo=f"#{i}  aptitud {conf.aptitud:.4f}", barra=i == n)
+                              titulo=f"#{i}  aptitud {conf.aptitud:.4f}", barra=i == n,
+                              no_tomadas=_no_tomadas(escenario, colocadas, conf, d_min))
     manejadores, _ = lista_ejes[0].get_legend_handles_labels()
     manejadores.append(mpatches.Patch(color=COLOR_BLOQUEADA, label="Muro"))
     figura.legend(handles=manejadores, loc="outside lower center", ncol=len(manejadores),
@@ -119,15 +139,17 @@ def dibujar_top3(figura, escenario: Escenario, grupos, resultado: ResultadoAG) -
 
 
 def dibujar_mapa_detallado(figura, escenario: Escenario, grupos, conf: Configuracion,
-                           puesto: int) -> None:
+                           puesto: int, colocadas=(), d_min: int = 3) -> None:
     """Una sola configuración a tamaño completo: numeración de cada celda, cuadrícula y
     las personas que llegan a cada salida."""
     import matplotlib.patches as mpatches
 
     ejes = figura.add_subplot(111)
+    no_tomadas = _no_tomadas(escenario, colocadas, conf, d_min)
     dibujar_configuracion(figura, ejes, escenario, grupos, conf,
                           titulo=f"#{puesto}  ·  aptitud {conf.aptitud:.4f}  ·  "
-                                 f"salen {100 * conf.o1:.0f} %  ·  T90 {conf.t90} s")
+                                 f"salen {100 * conf.o1:.0f} %  ·  T90 {conf.t90} s",
+                          no_tomadas=no_tomadas)
     filas, columnas = len(escenario.grid), len(escenario.grid[0])
     ejes.set_xticks(range(columnas))
     ejes.set_yticks(range(filas))
@@ -142,6 +164,12 @@ def dibujar_mapa_detallado(figura, escenario: Escenario, grupos, conf: Configura
                       textcoords="offset points", ha="center", va="center", fontsize=9,
                       fontweight="bold", color=COLOR_SALIDA, zorder=6,
                       bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=COLOR_SALIDA, lw=0.8))
+    for (f, c), _motivo in no_tomadas:
+        ejes.annotate(f"({f},{c})  no usada", (c, f),
+                      xytext=(0, -16 if f == 0 else 14),
+                      textcoords="offset points", ha="center", va="center", fontsize=9,
+                      fontweight="bold", color=COLOR_NO_TOMADA, zorder=6,
+                      bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=COLOR_NO_TOMADA, lw=0.8))
     manejadores, _ = ejes.get_legend_handles_labels()
     manejadores.append(mpatches.Patch(color=COLOR_BLOQUEADA, label="Muro"))
     figura.legend(handles=manejadores, loc="outside lower center", ncol=2,
@@ -173,7 +201,7 @@ def _texto_salidas(conf: Configuracion) -> str:
 
 
 def guardar_figuras(carpeta: str | Path, escenario: Escenario, grupos,
-                    resultado: ResultadoAG) -> list[Path]:
+                    resultado: ResultadoAG, colocadas=(), d_min: int = 3) -> list[Path]:
     """Guarda las tres figuras como PNG en `carpeta` y devuelve sus rutas.
 
     Lanza RuntimeError si matplotlib no está instalado.
@@ -191,7 +219,7 @@ def guardar_figuras(carpeta: str | Path, escenario: Escenario, grupos,
     rutas.append(_guardar(figura, carpeta / "evolucion_aptitud.png"))
 
     figura = Figure(figsize=(6 * len(resultado.top3), 5.5), dpi=120, layout="constrained")
-    dibujar_top3(figura, escenario, grupos, resultado)
+    dibujar_top3(figura, escenario, grupos, resultado, colocadas, d_min)
     rutas.append(_guardar(figura, carpeta / "top3_mapa.png"))
 
     figura = Figure(figsize=(8, 5), dpi=120, layout="constrained")

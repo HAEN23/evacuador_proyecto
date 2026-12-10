@@ -2,8 +2,8 @@
 
 ``DisenoAG`` extiende ``DisenoEscenario`` con un catálogo de grupos
 (celda -> tamaño) y permite varias salidas, que se pueden colocar a mano o
-generar al azar. El AG decide sus propias salidas; las del editor sirven para
-compararlas con las del AG y se guardan en la cabecera ``goal=`` del CSV.
+generar al azar. Sin salidas colocadas el AG decide las suyas; con salidas colocadas
+elige las k mejores entre ellas. Se guardan en la cabecera ``goal=`` del CSV.
 
 Como en el AG, una salida solo puede ir en una celda libre (valor 1).
 
@@ -25,7 +25,8 @@ def salidas_utilizables(grid, salidas, d_min: int) -> list[Posicion]:
     """Salidas colocadas que cumplen R1 (celda libre) y R2 (a d_min o más entre sí).
 
     Se recorren en orden fila-columna y se descarta la que quede demasiado cerca de
-    otra ya aceptada. Con ellas se fija k cuando el AG debe usar todas las salidas.
+    otra ya aceptada. El editor las usa para saber cuántas salidas válidas hay y avisar
+    si el k pedido es mayor.
     """
     aceptadas: list[Posicion] = []
     for pos in sorted(set(salidas)):
@@ -34,6 +35,36 @@ def salidas_utilizables(grid, salidas, d_min: int) -> list[Posicion]:
         if all(abs(pos[0] - a[0]) + abs(pos[1] - a[1]) >= d_min for a in aceptadas):
             aceptadas.append(pos)
     return aceptadas
+
+
+def salidas_no_tomadas(grid, colocadas, elegidas, d_min: int) -> list[tuple[Posicion, str]]:
+    """Salidas colocadas por el usuario que una configuración del AG no usa, con el motivo.
+
+    ``elegidas`` son las salidas de esa configuración. Cada salida colocada que no está entre
+    ellas se devuelve con su motivo: estaba en un muro o sobre humo (R1), quedó demasiado
+    cerca de otra (R2) o es válida pero el algoritmo prefirió otras con mayor aptitud.
+    """
+    utilizables = set(salidas_utilizables(grid, colocadas, d_min))
+    usadas = set(elegidas)
+    resultado: list[tuple[Posicion, str]] = []
+    for pos in sorted(set(colocadas)):
+        if pos in usadas:
+            continue
+        valor = grid[pos[0]][pos[1]]
+        if valor == BLOQUEADA:
+            motivo = "estaba sobre un muro (solo se admiten celdas libres)"
+        elif valor != COSTO_MIN:
+            motivo = "estaba sobre humo (solo se admiten celdas libres)"
+        elif any(abs(pos[0] - e[0]) + abs(pos[1] - e[1]) < d_min for e in usadas):
+            cerca = next(e for e in sorted(usadas)
+                         if abs(pos[0] - e[0]) + abs(pos[1] - e[1]) < d_min)
+            motivo = f"quedó a menos de {d_min} casillas de la salida elegida {cerca}"
+        elif pos not in utilizables:
+            motivo = f"quedó a menos de {d_min} casillas de otra salida colocada"
+        else:
+            motivo = "el algoritmo prefirió otras salidas con mayor aptitud"
+        resultado.append((pos, motivo))
+    return resultado
 
 
 TAMANO_GRUPO_DEFECTO = 4
